@@ -8,7 +8,8 @@ on:
 env:
   JAVA_VERSION: "25"
   BASE_COMMIT: "968aca471ceccf964ae4b348525161e96ec372b1"
-  PATCH_URL: "https://filebin.net/novacode-1796887751/novacode-base.patch.gz"
+  PATCH_URL: "https://filebin.net/novacode-1796887751/novacode3.patch.gz"
+  PATCH_SHA256: "72b2721aaeb4f978f741075694a224da5c929a0c6b71112b8a52a3761e8b3bb6"
 
 concurrency:
   group: novacode-apk-${{ github.ref }}
@@ -44,6 +45,7 @@ jobs:
           set -euo pipefail
           echo "building on $(git rev-parse HEAD)"
           curl -fsSL --retry 5 --retry-delay 5 -o /tmp/novacode.patch.gz "$PATCH_URL"
+          echo "$PATCH_SHA256  /tmp/novacode.patch.gz" | sha256sum -c -
           gunzip -c /tmp/novacode.patch.gz > /tmp/novacode.patch
           echo "patch bytes: $(wc -c < /tmp/novacode.patch)"
           git apply --verbose /tmp/novacode.patch
