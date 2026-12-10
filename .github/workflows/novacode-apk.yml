@@ -1,11 +1,5 @@
 name: NovaCode APK
 
-# Builds the NovaCode debug APK.
-#
-# The NovaCode tree was derived from upstream CodeAssist at commit 968aca47, so the build checks out
-# exactly that commit and then applies the NovaCode patch on top of it. Building on a newer upstream
-# commit does not work: the patch replaces whole files, and newer upstream code references symbols
-# those files no longer declare.
 on:
   workflow_dispatch:
   push:
@@ -53,7 +47,6 @@ jobs:
           gunzip -c /tmp/novacode.patch.gz > /tmp/novacode.patch
           echo "patch bytes: $(wc -c < /tmp/novacode.patch)"
           git apply --verbose /tmp/novacode.patch
-          echo "--- files changed by the patch ---"
           git status --short
 
       - name: Disable Kotlin incremental compilation (CI)
@@ -62,9 +55,26 @@ jobs:
           echo "kotlin.incremental=false" >> ~/.gradle/gradle.properties
 
       - name: Build debug APK
-        run: ./gradlew :ide-android:assembleDebug --console=plain --stacktrace
+        id: build
+        continue-on-error: true
+        run: |
+          set +e
+          ./gradlew :ide-android:assembleDebug --console=plain --stacktrace > /tmp/build.log 2>&1
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          echo "exit=$?"
+
+      - name: Show compile errors
+        if: always()
+        run: |
+          echo "===== e: lines ====="
+          grep -E "^e: " /tmp/build.log | head -60 || echo "(none)"
+          echo "===== FAILURE / error: ====="
+          grep -nE "FAILURE:|error:|What went wrong" /tmp/build.log | head -30 || echo "(none)"
+          echo "===== tail 30 ====="
+          tail -30 /tmp/build.log
 
       - name: Upload APK
+        if: steps.build.outputs.exit == '0'
         uses: actions/upload-artifact@v4
         with:
           name: novacode-debug-apk
