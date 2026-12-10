@@ -2,9 +2,10 @@ name: NovaCode APK
 
 # Builds the NovaCode debug APK.
 #
-# The fork's `main` is upstream CodeAssist at the commit the NovaCode tree was derived from, so the
-# NovaCode changes are carried as a patch and applied here before the build. Everything else (JDK,
-# Android SDK, Gradle task, artifact) mirrors the upstream `apk.yml`.
+# The NovaCode tree was derived from upstream CodeAssist at commit 968aca47, so the build checks out
+# exactly that commit and then applies the NovaCode patch on top of it. Building on a newer upstream
+# commit does not work: the patch replaces whole files, and newer upstream code references symbols
+# those files no longer declare.
 on:
   workflow_dispatch:
   push:
@@ -12,6 +13,7 @@ on:
 
 env:
   JAVA_VERSION: "25"
+  BASE_COMMIT: "968aca471ceccf964ae4b348525161e96ec372b1"
   PATCH_URL: "https://filebin.net/novacode-1796887751/n2.patch.gz"
 
 concurrency:
@@ -25,6 +27,9 @@ jobs:
     timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BASE_COMMIT }}
+          fetch-depth: 1
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v4
@@ -43,6 +48,7 @@ jobs:
       - name: Apply the NovaCode patch
         run: |
           set -euo pipefail
+          echo "building on $(git rev-parse HEAD)"
           curl -fsSL --retry 5 --retry-delay 5 -o /tmp/novacode.patch.gz "$PATCH_URL"
           gunzip -c /tmp/novacode.patch.gz > /tmp/novacode.patch
           echo "patch bytes: $(wc -c < /tmp/novacode.patch)"
