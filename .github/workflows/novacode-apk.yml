@@ -14,7 +14,7 @@ on:
 env:
   JAVA_VERSION: "25"
   BASE_COMMIT: "968aca471ceccf964ae4b348525161e96ec372b1"
-  PATCH_URL: "https://filebin.net/novacode-1796887751/n2.patch.gz"
+  PATCH_URL: "https://filebin.net/novacode-1796887751/novacode-base.patch.gz"
 
 concurrency:
   group: novacode-apk-${{ github.ref }}
