@@ -1,0 +1,45 @@
+name: NovaCode diag
+
+on:
+  workflow_dispatch:
+
+env:
+  JAVA_VERSION: "25"
+  PATCH_URL: "https://filebin.net/novacode-1796887751/n2.patch.gz"
+
+jobs:
+  diag:
+    name: compile ide-ui-core
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0"
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 -o /tmp/p.gz "$PATCH_URL"
+          gunzip -c /tmp/p.gz > /tmp/p.patch
+          git apply --verbose /tmp/p.patch
+      - name: Compile ide-ui-core (desktop)
+        continue-on-error: true
+        run: |
+          set +e
+          ./gradlew :ide-ui-core:compileKotlinDesktop --console=plain --stacktrace > /tmp/b.log 2>&1
+          echo "exit=$?"
+      - name: Errors
+        if: always()
+        run: |
+          echo "===== e: lines ====="
+          grep -E "^e: " /tmp/b.log | head -80 || echo "(none)"
+          echo "===== error: lines ====="
+          grep -E "error:" /tmp/b.log | head -40 || echo "(none)"
+          echo "===== tail ====="
+          tail -40 /tmp/b.log
