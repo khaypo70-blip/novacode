@@ -1,0 +1,67 @@
+name: NovaCode APK
+
+# Builds the NovaCode debug APK.
+#
+# The fork's `main` is upstream CodeAssist at the commit the NovaCode tree was derived from, so the
+# NovaCode changes are carried as a patch and applied here before the build. Everything else (JDK,
+# Android SDK, Gradle task, artifact) mirrors the upstream `apk.yml`.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+env:
+  JAVA_VERSION: "25"
+  PATCH_URL: "https://filebin.net/novacode-1796887751/n2.patch.gz"
+
+concurrency:
+  group: novacode-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: assembleDebug
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0"
+
+      - name: Apply the NovaCode patch
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 5 -o /tmp/novacode.patch.gz "$PATCH_URL"
+          gunzip -c /tmp/novacode.patch.gz > /tmp/novacode.patch
+          echo "patch bytes: $(wc -c < /tmp/novacode.patch)"
+          git apply --verbose /tmp/novacode.patch
+          echo "--- files changed by the patch ---"
+          git status --short
+
+      - name: Disable Kotlin incremental compilation (CI)
+        run: |
+          mkdir -p ~/.gradle
+          echo "kotlin.incremental=false" >> ~/.gradle/gradle.properties
+
+      - name: Build debug APK
+        run: ./gradlew :ide-android:assembleDebug --console=plain --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: novacode-debug-apk
+          path: app/ide-android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
